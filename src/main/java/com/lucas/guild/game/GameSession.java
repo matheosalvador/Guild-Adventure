@@ -39,17 +39,21 @@ public class GameSession {
     private final float savedX;
     private final float savedY;
     private final float savedZ;
+    /** L'écran de la sauvegarde (« Town », « Zone », « World » pour le monde ouvert), ou null. */
+    private String savedScreen;
 
-    /** Les objets au sol (en mémoire, pas sauvegardés). */
-    private final GroundItems ground = new GroundItems();
-    /** Voyage coupé par une embuscade : le lieu où l'on va et les minutes qu'il reste (pas sauvegardé). */
-    private String pendingDestination;
-    private int pendingMinutes;
+    /** La dernière position connue du joueur dans le monde ouvert (pour la carte et le retour depuis un menu). */
+    private float worldX;
+    private float worldZ;
+
+    /** Les objets au sol (rangés dans le personnage : sauvegardés avec lui). */
+    private final GroundItems ground;
 
     private GameSession(Adventurer player, GameClock clock, String difficulty,
                         boolean hasSavedPosition, float x, float y, float z) {
         this.player = player;
         this.clock = clock;
+        this.ground = new GroundItems(player::getGroundItems, clock::getCurrentDay);
         this.difficulty = difficulty;
         this.hasSavedPosition = hasSavedPosition;
         this.savedX = x;
@@ -158,7 +162,28 @@ public class GameSession {
 
         // currentScreen n'est renseigné que par les sauvegardes qui contiennent une position
         boolean hasPosition = data.currentScreen != null;
-        return new GameSession(player, clock, diff, hasPosition, data.playerX, data.playerY, data.playerZ);
+        GameSession session = new GameSession(player, clock, diff, hasPosition, data.playerX, data.playerY, data.playerZ);
+        session.savedScreen = data.currentScreen;
+        return session;
+    }
+
+    /** L'écran de la sauvegarde chargée (« Town », « Zone », « World »), ou null. */
+    public String getSavedScreen() {
+        return savedScreen;
+    }
+
+    /** Monde ouvert : la dernière position connue du joueur, en m (pour la carte et le retour depuis un menu). */
+    public void setWorldPosition(float x, float z) {
+        this.worldX = x;
+        this.worldZ = z;
+    }
+
+    public float getWorldX() {
+        return worldX;
+    }
+
+    public float getWorldZ() {
+        return worldZ;
     }
 
     private static String normalizeDifficulty(String difficulty) {
@@ -182,24 +207,6 @@ public class GameSession {
 
     public GroundItems getGround() {
         return ground;
-    }
-
-    public void setPendingTravel(String placeId, int minutesLeft) {
-        this.pendingDestination = placeId;
-        this.pendingMinutes = minutesLeft;
-    }
-
-    public String getPendingDestination() {
-        return pendingDestination;
-    }
-
-    public int getPendingMinutes() {
-        return pendingMinutes;
-    }
-
-    public void clearPendingTravel() {
-        this.pendingDestination = null;
-        this.pendingMinutes = 0;
     }
 
     public boolean hasSavedPosition() {
