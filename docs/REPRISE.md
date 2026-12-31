@@ -1,6 +1,6 @@
 # Reprise du travail
 
-Tenu à jour à chaque fin d'étape (voir `docs/PLAN-FABLE.md`, §9). Dernière mise à jour : 2026-11-25.
+Tenu à jour à chaque fin d'étape (voir `docs/PLAN-FABLE.md`, §9). Dernière mise à jour : 2026-11-30.
 
 ## Les branches
 
@@ -11,9 +11,11 @@ fusionnés (avance rapide) dans `general_develop`, poussé (`f560e2a`) :
 general_develop (f560e2a)   A à E + monde ouvert complet + butin au sol + finitions + ménage + monde rempli
                             + réglage des combats + relief
  └─ feature/combat-vivant      coups annoncés, endurance, esquive, garde et parade, poids de l'arme, coup chargé
+     └─ feature/competences-combat   Esquive, Garde, Coup puissant, Souffle et leurs bottes (riposte, coup
+                                     circulaire, pas de côté)
 ```
 
-`feature/combat-vivant` n'est ni fusionnée ni poussée. Les anciennes branches (`feature/monde-ouvert-complet` à
+`feature/combat-vivant` n'est pas fusionnée ; son commit est poussé sur `origin/feature/competences-combat`. Les anciennes branches (`feature/monde-ouvert-complet` à
 `feature/relief`) sont gardées en local.
 
 ## Où on en est
@@ -172,6 +174,26 @@ choisi les quatre propositions et de garder les chefs tels quels) :
 État vérifié (2026-11-25, sur `feature/combat-vivant`) : **352 tests JUnit verts** ; parcours complet
 `FIN: AUCUNE ERREUR`, **280 captures**.
 
+**Les compétences de combat** (`feature/competences-combat`, empilée sur `feature/combat-vivant`) :
+
+- quatre compétences dans `skills.json`, qui progressent à l'usage : **Esquive** (coup esquivé ou dans le vide),
+  **Garde** (blocage 1, parade 2 ; la parade n'entraîne plus la Mêlée), **Coup puissant** (coup chargé qui touche),
+  **Souffle** (1 point pour 10 d'endurance dépensée). Leurs effets (`dodgeSavingPercent`, `dodgeSafeMs`,
+  `blockSavingPercent`, `parryWindowMs`, `chargePercent`, `chargeSpeedPercent`, `staminaRegenPercent`) sont lus par
+  `PlayerFight` ;
+- les **bottes** (`"technique"` dans skills.json, vérifiées par `GameContent.skills()`) au niveau 3 : riposte
+  (premier coup dans les 1,5 s après une parade : double dégâts, « Riposte ! » sous la mire), coup circulaire (le coup
+  chargé touche tous les monstres autour : `CombatScene.attack(..., sweep, feet)`), pas de côté (une seconde esquive
+  d'affilée). Message « Botte apprise » au passage de niveau ; le panneau K les montre (grisées avant) ;
+- les classes apprennent à des rythmes différents (`practiceBonusPercent` de `classes.json`) ;
+- tests : `CombatSkillsTest` (10), 3 cas d'erreur de données ; banc : coup circulaire sur deux bandits et panneau K
+  (section `combatvivant`). Le banc fait maintenant défiler une liste pour cliquer un bouton caché (`scrollIntoView` :
+  les nouvelles compétences poussaient « Voyager » hors du panneau debug) et pose une peau si les loups n'ont rien
+  laissé (le hasard de leur butin rendait la vérification de F9 incertaine).
+
+État vérifié (2026-11-30, sur `feature/competences-combat`) : **364 tests JUnit verts** ; parcours complet
+`FIN: AUCUNE ERREUR`, **282 captures**.
+
 ## En attente de Lucas
 
 1. Ses tests à la main du chantier A (l'escalier de l'auberge), de l'histoire et du chantier C (parler aux
@@ -179,6 +201,7 @@ choisi les quatre propositions et de garder les chefs tels quels) :
 2. Le **combat vivant** à essayer, et ses chiffres à valider (`docs/REGLAGE-COMBATS.md`, quatre questions).
 3. Les autres points de `RELECTURE.md` §4 (3 et 5 à 11), toujours sans réponse.
 4. Son accord pour fusionner `feature/combat-vivant`.
+5. Les **compétences de combat** à essayer (seuils, effets, bottes au niveau 3 : `docs/REGLAGE-COMBATS.md`, question 5).
 
 ## Ensuite (ne pas commencer sans l'accord de Lucas)
 

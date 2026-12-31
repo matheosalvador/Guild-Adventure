@@ -36,6 +36,34 @@ normal. Une esquive coûte 25 ; un coup bloqué, ses dégâts en endurance (un c
 Tous ces chiffres sont en tête de `src/main/java/com/lucas/guild/game/PlayerFight.java`. La préparation d'un monstre se
 règle par monstre dans `monsters.json` (`"windUp"`, 0,5 s par défaut).
 
+## Les compétences de combat (2026-11-25, branche `feature/competences-combat`)
+
+Comme les autres compétences, elles progressent à l'usage et apparaissent dans le panneau K. Au niveau 3, trois d'entre
+elles apprennent une **botte**, un geste spécial ; le panneau K la montre, grisée tant qu'elle n'est pas apprise.
+
+| Compétence | S'entraîne en... | Par niveau (5 niveaux) | Niveaux (points) | Botte au niveau 3 |
+| --- | --- | --- | --- | --- |
+| Esquive | évitant un coup (esquive, ou coup parti dans le vide) : 1 | esquive 6 % moins chère, intouchable 30 ms de plus | 5, 20, 50, 110, 220 | **Pas de côté** : une seconde esquive tout de suite après la première |
+| Garde | bloquant : 1 ; parant : 2 | blocage 6 % moins cher, parade 15 ms plus facile à placer | 8, 30, 80, 180, 380 | **Riposte** : le premier coup porté dans les 1,5 s après une parade fait double dégâts (« Riposte ! » sous la mire) |
+| Coup puissant | touchant avec un coup chargé : 1 | coups chargés +8 % de dégâts, charge 6 % plus courte | 5, 20, 50, 110, 220 | **Coup circulaire** : le coup chargé touche tous les monstres autour de soi |
+| Souffle | dépensant de l'endurance : 1 pour 10 | endurance qui remonte 8 % plus vite | 30, 120, 300, 700, 1500 | — |
+
+Au niveau 5 : esquive à 17,5 et intouchable 0,45 s ; parade de 0,275 s ; coups chargés +40 % et charge en 0,42 s ;
+endurance qui remonte de 49 par seconde. Un combat ordinaire fait dépenser environ 150 d'endurance (15 points de
+Souffle).
+
+Les classes n'apprennent pas toutes au même rythme (comme la Mêlée) :
+
+| Classe | Plus vite | Moins vite |
+| --- | --- | --- |
+| Guerrier | Garde +50 %, Coup puissant +30 % (et Mêlée +50 %) | Esquive -30 % |
+| Éclaireur | Esquive +50 %, Souffle +30 % | Garde -30 % |
+| Marchand | — | Coup puissant -30 % |
+| Herboriste | Souffle +30 % | Coup puissant -30 % (et Mêlée -30 %) |
+
+Avant, une parade entraînait la Mêlée ; elle entraîne maintenant la Garde. La simulation ci-dessous part sans
+compétence de combat : un vrai personnage en aura gagné quelques niveaux en chemin.
+
 ## La méthode
 
 Le test `src/test/java/com/lucas/guild/CombatBalanceTest.java` fait jouer chaque combat de l'histoire avec les vraies
@@ -71,13 +99,13 @@ quelqu'un change un chiffre de `monsters.json` ou de `PlayerFight`, il le saura.
 | Ruines : le chef et ses 2 gobelins | Chapitre 1 : épée courte, armure de cuir, Mêlée 1, 3 potions | gagné | 37 % | 0 / 3 | 6 s | 11 | oui | gagné, 60 %, 0 potion(s), 9 s |
 | Camp de bandits : 3 bandits | Chapitre 1 : épée courte, armure de cuir, Mêlée 1, 3 potions | gagné | 51 % | 0 / 2 | 4 s | 7 | oui | gagné, 74 %, 0 potion(s), 7 s |
 | Campement gobelin : 3 gobelins | Chapitre 1 : épée courte, armure de cuir, Mêlée 1, 3 potions | gagné | 65 % | 0 / 2 | 4 s | 7 | oui | gagné, 84 %, 0 potion(s), 6 s |
-| Mine : chauves-souris (3 + 3) puis squelettes (2 + 2) | Chapitres 2-3 : hache, cotte de mailles, Mêlée 2, Robustesse 2, 4 potions | gagné | 50 % | 0 / 2 | 13 s | 17 | oui | gagné, 42 %, 1 potion(s), 22 s |
+| Mine : chauves-souris (3 + 3) puis squelettes (2 + 2) | Chapitres 2-3 : hache, cotte de mailles, Mêlée 2, Robustesse 2, 4 potions | gagné | 50 % | 0 / 2 | 12 s | 17 | oui | gagné, 42 %, 1 potion(s), 22 s |
 | Mine : le sergent Holt | Chapitres 2-3 : hache, cotte de mailles, Mêlée 2, Robustesse 2, 4 potions | gagné | 49 % | 3 / 3 | 15 s | 21 | oui | gagné, 25 %, 4 potion(s), 25 s |
-| Fosse : les trois vagues de l'arène | Chapitres 2-3 : hache, cotte de mailles, Mêlée 2, Robustesse 2, 4 potions | gagné | 51 % | 2 / 3 | 19 s | 51 | oui | gagné, 42 %, 3 potion(s), 38 s |
-| Corvenne : les soldats de la cour (2 + 2 + 1) | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 72 % | 0 / 2 | 9 s | 11 | oui | gagné, 79 %, 0 potion(s), 18 s |
-| Corvenne : le capitaine Varn | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 62 % | 2 / 4 | 12 s | 11 | oui | gagné, 60 %, 1 potion(s), 19 s |
-| Corvenne : Aldric, sceaux intacts | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 37 % | 5 / 5 | 24 s | 39 | oui | gagné, 25 %, 6 potion(s), 42 s |
-| Corvenne : Aldric, sceaux fêlés | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 17 % | 6 / 6 | 27 s | 45 | oui | **perdu**, 0 %, 6 potion(s), 38 s |
+| Fosse : les trois vagues de l'arène | Chapitres 2-3 : hache, cotte de mailles, Mêlée 2, Robustesse 2, 4 potions | gagné | 52 % | 2 / 3 | 18 s | 50 | oui | gagné, 46 %, 3 potion(s), 37 s |
+| Corvenne : les soldats de la cour (2 + 2 + 1) | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 72 % | 0 / 2 | 9 s | 11 | oui | gagné, 80 %, 0 potion(s), 17 s |
+| Corvenne : le capitaine Varn | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 62 % | 2 / 4 | 12 s | 11 | oui | gagné, 60 %, 1 potion(s), 18 s |
+| Corvenne : Aldric, sceaux intacts | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 40 % | 5 / 5 | 23 s | 38 | oui | gagné, 29 %, 6 potion(s), 40 s |
+| Corvenne : Aldric, sceaux fêlés | Chapitre 4 : épée longue, plaques, Mêlée 3, Robustesse 3, 4 potions + 2 grandes | gagné | 20 % | 6 / 6 | 26 s | 44 | oui | **perdu**, 0 %, 6 potion(s), 38 s |
 
 **Ce qu'on lit :**
 
@@ -104,5 +132,7 @@ quelqu'un change un chiffre de `monsters.json` ou de `PlayerFight`, il le saura.
 3. **Les armes** : la hache reste la plus forte au coup chargé, mais c'est la plus lente. Faut-il qu'elle frappe plus
    fort au coup normal (9 de dégâts en plus aujourd'hui, contre 12 pour l'épée longue) ?
 4. Le personnage simulé n'a pas de classe. Un guerrier (+20 PV) a plus de marge, un herboriste (-30 % en Mêlée) moins.
+5. **Les compétences de combat** : leurs seuils (combien de coups pour monter) et leurs effets te vont-ils ? Les bottes
+   au niveau 3, c'est trop tôt, trop tard ?
 
 Pour relancer la simulation : `mvn test -Dtest=CombatBalanceTest`, puis lire `target/test-run/combats.txt`.

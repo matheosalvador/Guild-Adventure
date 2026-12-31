@@ -308,6 +308,7 @@ class CombatScene implements Disposable {
             }
             if (m.pollWhiff()) {
                 showOutcome(PlayerFight.Outcome.DODGED);   // on s'était écarté : le coup frappe dans le vide
+                player.train("dodging", 1);
             }
             // le coup part (qu'il touche ou qu'il frappe dans le vide) : le geste
             boolean winding = m.isWindingUp();
@@ -433,20 +434,46 @@ class CombatScene implements Disposable {
 
     /**
      * Un coup du joueur (clic gauche relâché ; {@link PlayerFight} a déjà dit qu'il partait) : touche le monstre visé
-     * s'il est à portée. {@code factor} multiplie les dégâts (un coup chargé).
+     * s'il est à portée. {@code factor} multiplie les dégâts (coup chargé, riposte) ; {@code charged} : c'était un
+     * coup chargé. Un coup circulaire ({@code sweep}) touche tous les monstres à portée autour de {@code feet}.
      *
-     * @return le message de butin si le coup a tué un monstre, sinon null
+     * @return le message de butin si le coup a tué un ou des monstres, sinon null
      */
-    String attack(Adventurer player, Vector3 eye, Vector3 direction, float factor) {
-        Entry target = targetOf(eye, direction, Combat.PLAYER_RANGE + rangeBonus);
-        if (target == null) {
-            return null;
+    String attack(Adventurer player, Vector3 eye, Vector3 direction, float factor, boolean charged, boolean sweep, Vector3 feet) {
+        List<Entry> targets = new ArrayList<>();
+        if (sweep) {
+            for (Entry e : entries) {
+                if (e.monster.distanceTo(feet.x, feet.z) <= Combat.PLAYER_RANGE + SWEEP_REACH_BONUS) {
+                    targets.add(e);
+                }
+            }
+            sparks.burst(feet.x, feet.y + 0.2f, feet.z, 18, new Color(1f, 0.9f, 0.6f, 1f), 6f);
+        } else {
+            Entry target = targetOf(eye, direction, Combat.PLAYER_RANGE + rangeBonus);
+            if (target != null) {
+                targets.add(target);
+            }
         }
+        StringBuilder loots = null;
+        for (Entry target : targets) {
+            String loot = hit(player, target, factor, charged);
+            if (loot != null) {
+                loots = loots == null ? new StringBuilder(loot) : loots.append(" ").append(loot);
+            }
+        }
+        return loots != null ? loots.toString() : null;
+    }
+
+    /** Le coup circulaire porte un peu plus loin qu'un coup visé (on tourne sur soi, l'arme tendue). */
+    private static final float SWEEP_REACH_BONUS = 0.5f;
+
+    /** Un monstre touché par le joueur. @return le message de butin s'il en meurt, sinon null */
+    private String hit(Adventurer player, Entry target, float factor, boolean charged) {
         Monster hitMonster = target.monster;
         if (hitMonster.hasYielded()) {
             return null;   // il s'est rendu : on ne frappe plus
         }
-        Combat.playerHit(player, hitMonster, factor);
+        Combat.playerHit(player, hitMonster, factor, charged);
         sparks.burst(hitMonster.x, floorAt(hitMonster.x, hitMonster.z) + hitMonster.data.flyHeight + hitMonster.data.h * 0.6f, hitMonster.z, 7, new Color(1f, 0.82f, 0.45f, 1f), 3.5f);
         if (target.monster.isDead()) {
             Monster m = target.monster;

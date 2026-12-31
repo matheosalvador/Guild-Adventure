@@ -7,7 +7,7 @@
     "carryBonus": 5,
     "goldBonus": -10,
     "startingItems": ["short_sword"],
-    "practiceBonusPercent": { "haggling": -30, "melee": 50 }
+    "practiceBonusPercent": { "haggling": -30, "melee": 50, "guarding": 50, "power": 30, "dodging": -30 }
   },
   {
     "id": "scout",
@@ -18,7 +18,7 @@
     "speedBonusPercent": 6,
     "startingItems": ["dagger"],
     "skillStart": { "athletics": 1 },
-    "practiceBonusPercent": { "athletics": 50 }
+    "practiceBonusPercent": { "athletics": 50, "dodging": 50, "breath": 30, "guarding": -30 }
   },
   {
     "id": "merchant",
@@ -28,7 +28,7 @@
     "goldBonus": 30,
     "startingItems": ["pouch"],
     "skillStart": { "haggling": 1 },
-    "practiceBonusPercent": { "haggling": 50 }
+    "practiceBonusPercent": { "haggling": 50, "power": -30 }
   },
   {
     "id": "herbalist",
@@ -38,6 +38,6 @@
     "goldBonus": -10,
     "startingItems": ["healing_potion", "healing_potion"],
     "skillStart": { "healing": 1 },
-    "practiceBonusPercent": { "healing": 50, "melee": -30 }
+    "practiceBonusPercent": { "healing": 50, "melee": -30, "power": -30, "breath": 30 }
   }
 ]

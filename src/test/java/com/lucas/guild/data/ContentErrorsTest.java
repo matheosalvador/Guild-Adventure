@@ -95,6 +95,21 @@ class ContentErrorsTest {
     }
 
     @Test
+    void skillUnknownTechnique() throws IOException {
+        expectError("skills.json", "\"id\": \"riposte\"", "\"id\": \"backflip\"", "skills.json", "guarding", "backflip", "connues");
+    }
+
+    @Test
+    void skillTechniqueGivenTwice() throws IOException {
+        expectError("skills.json", "\"id\": \"sweep\"", "\"id\": \"riposte\"", "skills.json", "power", "riposte", "deja");
+    }
+
+    @Test
+    void skillTechniqueLevelTooHigh() throws IOException {
+        expectError("skills.json", "\"label\": \"Riposte\", \"level\": 3", "\"label\": \"Riposte\", \"level\": 9", "skills.json", "guarding", "level");
+    }
+
+    @Test
     void skillNoEffects() throws IOException {
         expectError("skills.json", "\"effects\": { \"healthBonus\": 5 }", "\"effects\": {}", "skills.json", "vigor", "effects");
     }

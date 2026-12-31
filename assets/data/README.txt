@@ -37,6 +37,11 @@ skills.json
     utilisee (Soins), manger a l'auberge (1) et y dormir (2) (Vigueur), 1 par coup porte (Melee), 1 par coup
     recu (Robustesse). Effets supplementaires : meleePercent (% de degats), defenseBonus (points de defense),
     staminaBonus (endurance maximale, en plus des 100 de base ; l'Endurance en donne 5 par niveau).
+    Effets de combat : dodgeSavingPercent et dodgeSafeMs (Esquive), blockSavingPercent et parryWindowMs
+    (Garde), chargePercent et chargeSpeedPercent (Coup puissant), staminaRegenPercent (Souffle).
+    "technique" (facultatif) = la botte apprise a un niveau : { "id", "label", "description", "level" } ; id parmi
+    riposte (coup double juste apres une parade), sweep (coup charge circulaire), sidestep (deux esquives d'affilee),
+    chacun donne par une seule competence.
 
 monsters.json
     Les monstres, par identifiant. health = PV ; damage = degats d'un coup (avant la defense du joueur) ;

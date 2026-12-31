@@ -36,11 +36,24 @@ public final class Combat {
      * @return les dégâts infligés
      */
     public static int playerHit(Adventurer player, Monster monster, float factor) {
+        return playerHit(player, monster, factor, factor > 1f);
+    }
+
+    /**
+     * Un coup du joueur, multiplié par {@code factor} ; {@code charged} : c'était un coup chargé (il fait chanceler
+     * un monstre ordinaire et entraîne Coup puissant). Une riposte multiplie aussi, sans être chargée.
+     *
+     * @return les dégâts infligés
+     */
+    public static int playerHit(Adventurer player, Monster monster, float factor, boolean charged) {
         int damage = Math.round(player.getAttackDamage() * factor);
         monster.takeDamage(damage);
         player.train("melee", 1);
-        if (factor > 1f && !monster.data.boss) {
-            monster.stagger(PlayerFight.CHARGE_STAGGER);
+        if (charged) {
+            player.train("power", 1);
+            if (!monster.data.boss) {
+                monster.stagger(PlayerFight.CHARGE_STAGGER);
+            }
         }
         return damage;
     }
@@ -65,12 +78,14 @@ public final class Combat {
         PlayerFight.Outcome outcome = fight.receive(monster.getDamage());
         switch (outcome) {
             case DODGED:
+                player.train("dodging", 1);
                 return new Received(outcome, 0);
             case PARRIED:
                 monster.stagger(monster.data.boss ? PlayerFight.PARRY_STAGGER_BOSS : PlayerFight.PARRY_STAGGER);
-                player.train("melee", 1);
+                player.train("guarding", 2);
                 return new Received(outcome, 0);
             case BLOCKED:
+                player.train("guarding", 1);
                 return new Received(outcome, hurt(player, Math.round(monster.getDamage() * PlayerFight.BLOCK_KEEP)));
             default:
                 return new Received(outcome, hurt(player, monster.getDamage()));

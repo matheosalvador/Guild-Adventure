@@ -122,6 +122,7 @@ public final class GameContent {
     public static List<SkillData> skills() {
         List<SkillData> skills = read("skills.json", new TypeToken<List<SkillData>>() { }.getType());
         Set<String> seen = new HashSet<>();
+        Set<String> techniques = new HashSet<>();
         for (int i = 0; i < skills.size(); i++) {
             SkillData s = skills.get(i);
             String where = "skills.json : competence n°" + (i + 1);
@@ -148,6 +149,18 @@ public final class GameContent {
                 }
                 if (effect.getValue() == null || effect.getValue() == 0) {
                     throw new IllegalStateException(where + " : l'effet \"" + effect.getKey() + "\" doit avoir une valeur non nulle");
+                }
+            }
+            if (s.technique != null) {
+                SkillData.Technique t = s.technique;
+                if (t.id == null || !SkillData.TECHNIQUES.contains(t.id)) {
+                    throw new IllegalStateException(where + " : botte inconnue \"" + t.id + "\" (connues : " + SkillData.TECHNIQUES + ")");
+                }
+                if (!techniques.add(t.id)) throw new IllegalStateException(where + " : la botte \"" + t.id + "\" est deja donnee par une autre competence");
+                if (t.label == null || t.label.isEmpty()) throw new IllegalStateException(where + " : la botte n'a pas de \"label\"");
+                if (t.description == null) t.description = "";
+                if (t.level < 1 || t.level > s.thresholds.size()) {
+                    throw new IllegalStateException(where + " : la botte s'apprend a un \"level\" entre 1 et " + s.thresholds.size());
                 }
             }
         }

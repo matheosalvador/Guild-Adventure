@@ -436,6 +436,11 @@ public class Adventurer extends Entite {
         return skills;
     }
 
+    /** La botte {@code id} (voir skills.json, {@code "technique"}) est-elle apprise ? */
+    public boolean hasTechnique(String id) {
+        return skills != null && skills.hasTechnique(id);
+    }
+
     /** Effet cumulé des compétences (voir {@code SkillData.EFFECTS}), par exemple « buyDiscountPercent ». */
     public double getSkillBonus(String effect) {
         return skills != null ? skills.bonus(effect) : 0;

@@ -755,7 +755,42 @@ public class Smoke extends ApplicationAdapter {
         shot("v07_endurance_basse");
         step(() -> log("endurance apres 12 coups : " + fight().getStamina() + " ; vivant " + player().estVivant() + " ; ecran " + cur().getClass().getSimpleName()));
         check("frapper sans s'arrêter entame l'endurance", () -> fight().getStamina() < com.lucas.guild.game.PlayerFight.maxStamina(player()) - 15f);   // a mains nues, un coup ne coute que 8
+
+        // ---------- les compétences de combat : le coup circulaire touche deux bandits à la fois
+        step(this::clearMonsters);
+        step(() -> { player().getSkills().setLevel("power", 3); player().getSkills().setLevel("guarding", 3); player().refreshBonuses(); });
+        step(() -> invokeDebugSpawn("bandit"));
+        step(() -> invokeDebugSpawn("bandit"));
+        frames(90);
+        step(() -> fight().refill(player()));
+        step(this::faceNearestMonster);
+        mouse(true, Input.Buttons.LEFT);
+        for (int i = 0; i < 45; i++) {
+            step(this::faceNearestMonster);
+            frames(1);
+        }
+        mouse(false, Input.Buttons.LEFT);
+        frames(1);
+        shot("v08_coup_circulaire");
+        check("Coup puissant 3 : le coup chargé touche les deux bandits", () -> {
+            int touched = 0;
+            for (Object e : (java.util.List<?>) fieldOf(combatOf(), "entries")) {
+                com.lucas.guild.game.Monster m = (com.lucas.guild.game.Monster) fieldOf(e, "monster");
+                if (m.getHealth() < m.getMaxHealth()) touched++;
+            }
+            log("bandits touches : " + touched + " / " + monsterCount());
+            return touched == 2;
+        });
         step(() -> com.lucas.guild.game.DebugMode.setInvincible(false));
+
+        // ---------- le panneau du personnage montre les nouvelles compétences et leurs bottes
+        key(Input.Keys.K);
+        frames(3);
+        shot("v09_competences_combat");
+        check("K : les bottes s'affichent (Riposte apprise, Pas de côté au niveau 3)", () ->
+                labelShownStartingWith("   Botte : Riposte") && labelShownStartingWith("   Botte : Pas de côté"));
+        key(Input.Keys.K);
+        frames(2);
     }
 
     void invokeDebugSpawn(String id) {
@@ -862,6 +897,17 @@ public class Smoke extends ApplicationAdapter {
         check("retour sur le chemin, au meme endroit", () -> cur() instanceof OpenWorldScreen
                 && Math.abs(pc().getPlayerBody().getCenterOfMassPosition().x + 480f) < 1f);
         settleWorld();
+        step(() -> {
+            // le butin des loups est tiré au hasard : s'ils n'ont rien laissé, on pose une peau (on vérifie la sauvegarde)
+            if (groundCount("OpenWorld") == 0) {
+                try {
+                    java.lang.reflect.Method m = BaseWorldScreen.class.getDeclaredMethod("dropOnGround", com.lucas.guild.model.Item.class, float.class, float.class);
+                    m.setAccessible(true);
+                    m.invoke(cur(), GameContent.newItem("wolf_pelt"), -478f, -540f);
+                    log("les loups n'ont rien laisse : une peau posee au sol pour verifier la sauvegarde");
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
         step(() -> { hourBefore = game.getSession().getClock().getCurrentHour() * 60 + game.getSession().getClock().getCurrentMinute(); groundBefore = groundCount("OpenWorld"); });
         key(Input.Keys.F5);
         check("F5 note le monde ouvert dans save.json", () -> {
@@ -3269,16 +3315,46 @@ public class Smoke extends ApplicationAdapter {
     }
 
     // ---- clic reel sur un TextButton visible (menu)
+    /** Comme un joueur qui fait défiler la liste : amène le bouton dans la partie visible de sa zone qui défile. */
+    static void scrollIntoView(Actor b) {
+        for (Actor a = b; a != null && a.getParent() != null; a = a.getParent()) {
+            if (a.getParent() instanceof com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) {
+                com.badlogic.gdx.scenes.scene2d.ui.ScrollPane pane = (com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) a.getParent();
+                Vector2 pos = b.localToActorCoordinates(a, new Vector2(0, 0));
+                pane.layout();
+                pane.scrollTo(pos.x, pos.y, b.getWidth(), b.getHeight());
+                pane.updateVisualScroll();
+                return;
+            }
+        }
+    }
+
+    /** La scène (Stage) de l'écran courant, ou null. */
+    Stage currentStage() {
+        try {
+            for (Class<?> c = cur().getClass(); c != null; c = c.getSuperclass()) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (f.getType() == Stage.class) { f.setAccessible(true); return (Stage) f.get(cur()); }
+                }
+            }
+            return null;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     void click(String text) {
         steps.add(this::render1);
+        // d'abord faire défiler jusqu'au bouton : la zone qui défile ne replace son contenu qu'en se dessinant
+        steps.add(() -> {
+            Stage st = currentStage();
+            TextButton b = st != null ? findButton(st.getRoot(), text) : null;
+            if (b != null) scrollIntoView(b);
+            render1();
+        });
         steps.add(() -> {
             try {
-                Stage st = null;
-                for (Class<?> c = cur().getClass(); c != null && st == null; c = c.getSuperclass()) {
-                    for (Field f : c.getDeclaredFields()) {
-                        if (f.getType() == Stage.class) { f.setAccessible(true); st = (Stage) f.get(cur()); break; }
-                    }
-                }
+                Stage st = currentStage();
                 TextButton b = findButton(st.getRoot(), text);
                 if (b == null) { log("CHECK ECHEC  bouton introuvable/visible : " + text); failures++; return; }
                 Vector2 v = b.localToStageCoordinates(new Vector2(b.getWidth() / 2, b.getHeight() / 2));

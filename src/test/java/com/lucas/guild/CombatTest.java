@@ -257,7 +257,7 @@ class CombatTest {
 
     @Test
     void newSkillsAndClassBonuses() {
-        assertEquals(7, GameContent.skills().size());
+        assertEquals(11, GameContent.skills().size());
         Adventurer warrior = GameSession.newGame("normale", "G", "warrior", "veteran").getPlayer();
         Adventurer herbalist = GameSession.newGame("normale", "H", "herbalist", "veteran").getPlayer();
         warrior.train("melee", 7);       // +50 % : 10,5 points

@@ -61,5 +61,47 @@
     "unit": "coups",
     "thresholds": [8, 30, 80, 180, 380],
     "effects": { "defenseBonus": 0.5 }
+  },
+  {
+    "id": "dodging",
+    "label": "Esquive",
+    "description": "Voir venir le coup, et ne plus y être quand il tombe.",
+    "trainedBy": "Éviter des coups (1 point par coup esquivé ou parti dans le vide)",
+    "unit": "coups",
+    "thresholds": [5, 20, 50, 110, 220],
+    "effects": { "dodgeSavingPercent": 6, "dodgeSafeMs": 30 },
+    "technique": { "id": "sidestep", "label": "Pas de côté", "level": 3,
+                   "description": "deux esquives d'affilée, sans attendre." }
+  },
+  {
+    "id": "guarding",
+    "label": "Garde",
+    "description": "Tenir sa garde, et sentir le moment où le coup arrive.",
+    "trainedBy": "Bloquer des coups (1 point) et en parer (2 points)",
+    "unit": "points",
+    "thresholds": [8, 30, 80, 180, 380],
+    "effects": { "blockSavingPercent": 6, "parryWindowMs": 15 },
+    "technique": { "id": "riposte", "label": "Riposte", "level": 3,
+                   "description": "le premier coup porté juste après une parade fait double dégâts." }
+  },
+  {
+    "id": "power",
+    "label": "Coup puissant",
+    "description": "Prendre son élan sans se découvrir.",
+    "trainedBy": "Porter des coups chargés (1 point par coup chargé qui touche)",
+    "unit": "coups",
+    "thresholds": [5, 20, 50, 110, 220],
+    "effects": { "chargePercent": 8, "chargeSpeedPercent": 6 },
+    "technique": { "id": "sweep", "label": "Coup circulaire", "level": 3,
+                   "description": "le coup chargé touche tous les monstres autour de soi." }
+  },
+  {
+    "id": "breath",
+    "label": "Souffle",
+    "description": "Les longs combats apprennent à respirer.",
+    "trainedBy": "Dépenser de l'endurance en combat (1 point pour 10 dépensés)",
+    "unit": "points",
+    "thresholds": [30, 120, 300, 700, 1500],
+    "effects": { "staminaRegenPercent": 8 }
   }
 ]

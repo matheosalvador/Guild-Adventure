@@ -101,6 +101,15 @@ class SkillsPanel {
         Label effectLabel = UiKit.label(skin, "   " + (level == 0 ? "Au niveau 1 : " : "Effet : ") + effects);
         effectLabel.setColor(level == 0 ? Color.GRAY : Color.LIGHT_GRAY);
         out.add(effectLabel).left().padLeft(10).row();
+
+        // la botte : apprise, ou le niveau qui la donnera
+        if (def.technique != null) {
+            boolean known = level >= def.technique.level;
+            Label technique = UiKit.label(skin, "   Botte : " + def.technique.label + " - " + def.technique.description
+                    + (known ? "" : " (au niveau " + def.technique.level + ")"));
+            technique.setColor(known ? new Color(1f, 0.85f, 0.4f, 1f) : Color.GRAY);
+            out.add(technique).left().padLeft(10).row();
+        }
     }
 
     private static String number(double value) {

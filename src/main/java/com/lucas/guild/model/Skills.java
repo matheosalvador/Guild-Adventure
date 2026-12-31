@@ -102,10 +102,23 @@ public class Skills {
             return null;
         }
         recomputeBonuses();
-        if (before == 0) {
-            return "Compétence débloquée : " + def.label + " (niveau " + after + ") !";
+        String message = before == 0
+                ? "Compétence débloquée : " + def.label + " (niveau " + after + ") !"
+                : "Compétence " + def.label + " : niveau " + after + " !";
+        if (def.technique != null && before < def.technique.level && after >= def.technique.level) {
+            message += " Botte apprise : " + def.technique.label + " - " + def.technique.description;
         }
-        return "Compétence " + def.label + " : niveau " + after + " !";
+        return message;
+    }
+
+    /** La botte {@code id} est-elle apprise (sa compétence a atteint son niveau) ? */
+    public boolean hasTechnique(String id) {
+        for (SkillData def : definitions()) {
+            if (def.technique != null && def.technique.id.equals(id)) {
+                return def.levelFor(getPractice(def.id)) >= def.technique.level;
+            }
+        }
+        return false;
     }
 
     /** Donne au moins le niveau {@code level} à une compétence (départ du personnage). */

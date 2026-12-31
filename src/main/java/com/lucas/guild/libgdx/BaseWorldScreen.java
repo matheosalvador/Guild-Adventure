@@ -953,7 +953,7 @@ public abstract class BaseWorldScreen extends InputAdapter implements Screen {
 
     /** Sous la mire : la garde levée (ou brisée), et la charge d'un coup qu'on garde enfoncé. */
     private void drawGuardAndCharge(float w, float h) {
-        String guard = fight.isBlocking() ? "[ Garde ]" : fight.isGuardBroken() ? "Garde brisée" : null;
+        String guard = fight.isRiposteReady() ? "Riposte !" : fight.isBlocking() ? "[ Garde ]" : fight.isGuardBroken() ? "Garde brisée" : null;
         if (guard != null) {
             layout.setText(font, guard);
             font.draw(spriteBatch, layout, w / 2f - layout.width / 2f, h / 2f - 55);
@@ -1122,7 +1122,9 @@ public abstract class BaseWorldScreen extends InputAdapter implements Screen {
             return;
         }
         playerModel.startAttack();
-        String loot = combat.attack(player, camera.position, camera.direction, factor);
+        feet.set(playerPosition()).sub(0, 1.0f, 0);
+        String loot = combat.attack(player, camera.position, camera.direction, factor,
+                fight.lastWasCharged(), fight.lastWasSweep(), feet);
         if (loot != null) {
             gameClock.postMessage(loot);
         }

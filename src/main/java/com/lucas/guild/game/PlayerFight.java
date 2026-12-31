@@ -7,6 +7,10 @@ import com.lucas.guild.model.Arme;
  * Ce que fait le joueur pendant un combat, sans interface : son endurance, ses coups (rythme et coût selon le poids
  * de l'arme, coup chargé), sa garde (bloquer, parer au bon moment) et son esquive. L'écran transmet les touches et
  * demande ici si une action est possible ; {@link Combat#monsterHit} demande ici comment le coup est reçu.
+ *
+ * <p>Les compétences de combat (skills.json) changent ces chiffres : Esquive, Garde, Coup puissant, Souffle. Au
+ * niveau 3, trois d'entre elles apprennent une <b>botte</b> : la riposte (Garde), le coup circulaire (Coup puissant)
+ * et le pas de côté (Esquive).</p>
  */
 public final class PlayerFight {
 
@@ -14,7 +18,7 @@ public final class PlayerFight {
 
     /** Endurance de base (la compétence Endurance en ajoute). */
     public static final float BASE_STAMINA = 100f;
-    /** L'endurance remonte de tant par seconde... */
+    /** L'endurance remonte de tant par seconde (la compétence Souffle l'accélère)... */
     public static final float STAMINA_REGEN = 35f;
     /** ...mais seulement après ce temps sans effort (ni coup, ni esquive, ni coup bloqué). */
     public static final float REGEN_DELAY = 0.3f;
@@ -28,8 +32,9 @@ public final class PlayerFight {
     public static final float COST_BASE = 6f;
     public static final float COST_PER_KG = 4f;
 
-    /** Garder le clic au moins ce temps donne un coup chargé. */
+    /** Garder le clic au moins ce temps donne un coup chargé (Coup puissant le raccourcit, jamais sous le minimum). */
     public static final float CHARGE_TIME = 0.6f;
+    public static final float CHARGE_TIME_MIN = 0.3f;
     /** Un coup chargé fait {@code CHARGE_BASE + CHARGE_PER_KG * poids} fois les dégâts, et coûte 50 % de plus. */
     public static final float CHARGE_BASE = 1.5f;
     public static final float CHARGE_PER_KG = 0.15f;
@@ -58,6 +63,17 @@ public final class PlayerFight {
     /** En garde, on avance à cette fraction de sa vitesse. */
     public static final float BLOCK_SPEED_FACTOR = 0.5f;
 
+    /** La riposte (botte de la Garde) : le premier coup porté dans ce temps après une parade fait autant de fois les dégâts. */
+    public static final float RIPOSTE_TIME = 1.5f;
+    public static final float RIPOSTE_FACTOR = 2f;
+    /** Le souffle s'entraîne d'un point pour tant d'endurance dépensée. */
+    public static final float BREATH_PER_POINT = 10f;
+
+    /** Les bottes : identifiants dans skills.json ({@code "technique"}). */
+    public static final String RIPOSTE = "riposte";
+    public static final String SWEEP = "sweep";
+    public static final String SIDESTEP = "sidestep";
+
     /** Comment un coup de monstre a été reçu. */
     public enum Outcome {
         /** En plein. */
@@ -72,6 +88,8 @@ public final class PlayerFight {
         DODGED
     }
 
+    /** Le personnage qui se bat (ses compétences changent les chiffres) ; null avant le premier {@link #refill}. */
+    private Adventurer player;
     private float stamina = BASE_STAMINA;
     private float sinceEffort = REGEN_DELAY;
     private float swingCooldown;
@@ -83,18 +101,34 @@ public final class PlayerFight {
     private float dodgeTime;
     private float dodgeSafe;
     private float dodgeCooldown;
+    /** Le pas de côté : la seconde esquive d'affilée est encore permise. */
+    private boolean secondDodge;
+    private float riposteLeft;
+    /** Endurance dépensée pas encore comptée pour la compétence Souffle. */
+    private float spentForBreath;
+    private boolean lastCharged;
+    private boolean lastRiposte;
 
     // ------------------------------------------------------------------ le temps passe
 
     /** Fait avancer les délais et l'endurance de {@code dt} secondes. */
     public void update(float dt, Adventurer player) {
+        this.player = player;
         swingCooldown = Math.max(0f, swingCooldown - dt);
         dodgeTime = Math.max(0f, dodgeTime - dt);
         dodgeSafe = Math.max(0f, dodgeSafe - dt);
         dodgeCooldown = Math.max(0f, dodgeCooldown - dt);
         guardBroken = Math.max(0f, guardBroken - dt);
+        riposteLeft = Math.max(0f, riposteLeft - dt);
+        if (dodgeCooldown <= 0f) {
+            secondDodge = false;
+        }
         if (charging) {
             chargeTime += dt;
+        }
+        while (spentForBreath >= BREATH_PER_POINT) {
+            spentForBreath -= BREATH_PER_POINT;
+            player.train("breath", 1);
         }
         if (blocking) {
             blockTime += dt;
@@ -102,13 +136,24 @@ public final class PlayerFight {
         }
         sinceEffort += dt;
         if (sinceEffort >= REGEN_DELAY) {
-            stamina = Math.min(maxStamina(player), stamina + STAMINA_REGEN * dt);
+            stamina = Math.min(maxStamina(player), stamina + regen() * dt);
         }
     }
 
     private void spend(float amount) {
-        stamina = Math.max(0f, stamina - amount);
+        float spent = Math.min(stamina, amount);
+        stamina -= spent;
+        spentForBreath += spent;
         sinceEffort = 0f;
+    }
+
+    /** Un bonus de compétence (0 sans personnage). */
+    private float bonus(String effect) {
+        return player != null ? (float) player.getSkillBonus(effect) : 0f;
+    }
+
+    private boolean knows(String technique) {
+        return player != null && player.hasTechnique(technique);
     }
 
     // ------------------------------------------------------------------ endurance
@@ -117,12 +162,18 @@ public final class PlayerFight {
         return BASE_STAMINA + (float) player.getSkillBonus("staminaBonus");
     }
 
+    /** Endurance regagnée par seconde, avec le Souffle. */
+    public float regen() {
+        return STAMINA_REGEN * (1f + bonus("staminaRegenPercent") / 100f);
+    }
+
     public float getStamina() {
         return stamina;
     }
 
-    /** Remet l'endurance au plein (nouvelle scène, repos). */
+    /** Remet l'endurance au plein (nouvelle scène, repos) et lie le personnage. */
     public void refill(Adventurer player) {
+        this.player = player;
         stamina = maxStamina(player);
     }
 
@@ -145,9 +196,19 @@ public final class PlayerFight {
         return charged ? cost * CHARGE_COST_FACTOR : cost;
     }
 
-    /** Ce que multiplie un coup chargé avec cette arme. */
+    /** Ce que multiplie un coup chargé avec cette arme (sans compétence). */
     public static float chargeFactor(float kg) {
         return CHARGE_BASE + CHARGE_PER_KG * kg;
+    }
+
+    /** Ce que multiplie un coup chargé avec cette arme, Coup puissant compris. */
+    public float chargedFactor(float kg) {
+        return chargeFactor(kg) * (1f + bonus("chargePercent") / 100f);
+    }
+
+    /** Le temps à garder le clic pour un coup chargé, Coup puissant compris. */
+    public float chargeTime() {
+        return Math.max(CHARGE_TIME_MIN, CHARGE_TIME * (1f - bonus("chargeSpeedPercent") / 100f));
     }
 
     /** Le clic est enfoncé : le coup se prépare (il part au relâchement). */
@@ -168,12 +229,12 @@ public final class PlayerFight {
 
     /** Le coup en préparation est-il assez long pour être chargé ? */
     public boolean isCharged() {
-        return charging && chargeTime >= CHARGE_TIME;
+        return charging && chargeTime >= chargeTime();
     }
 
     /** La part de la charge déjà faite (0 à 1), pour l'affichage. */
     public float chargeShare() {
-        return charging ? Math.min(1f, chargeTime / CHARGE_TIME) : 0f;
+        return charging ? Math.min(1f, chargeTime / chargeTime()) : 0f;
     }
 
     /** Peut-on frapper maintenant (délai écoulé, pas en garde, assez d'endurance) ? */
@@ -182,7 +243,8 @@ public final class PlayerFight {
     }
 
     /**
-     * Le clic est relâché : le coup part s'il le peut (normal ou chargé selon le temps gardé).
+     * Le clic est relâché : le coup part s'il le peut (normal ou chargé selon le temps gardé ; doublé par une
+     * riposte).
      *
      * @return 0 si aucun coup ne part, sinon ce par quoi multiplier les dégâts (1 = coup normal)
      */
@@ -195,7 +257,31 @@ public final class PlayerFight {
         }
         swingCooldown = swingTime(kg);
         spend(swingCost(kg, charged));
-        return charged ? chargeFactor(kg) : 1f;
+        lastCharged = charged;
+        lastRiposte = riposteLeft > 0f;
+        riposteLeft = 0f;
+        float factor = charged ? chargedFactor(kg) : 1f;
+        return lastRiposte ? factor * RIPOSTE_FACTOR : factor;
+    }
+
+    /** Le dernier coup parti était-il chargé ? */
+    public boolean lastWasCharged() {
+        return lastCharged;
+    }
+
+    /** Le dernier coup parti était-il une riposte ? */
+    public boolean lastWasRiposte() {
+        return lastRiposte;
+    }
+
+    /** Le dernier coup parti était-il un coup circulaire (chargé, avec la botte) : il touche tout autour ? */
+    public boolean lastWasSweep() {
+        return lastCharged && knows(SWEEP);
+    }
+
+    /** Une riposte est-elle prête (une parade vient d'avoir lieu, avec la botte) ? */
+    public boolean isRiposteReady() {
+        return riposteLeft > 0f;
     }
 
     /** Le joueur ne peut pas frapper pour l'instant (délai du dernier coup) : vrai tant que le délai court. */
@@ -231,19 +317,52 @@ public final class PlayerFight {
         return guardBroken > 0f;
     }
 
+    /** Le temps avant le coup pendant lequel lever la garde est une parade, Garde comprise. */
+    public float parryWindow() {
+        return PARRY_WINDOW + bonus("parryWindowMs") / 1000f;
+    }
+
+    /** Endurance que coûte un coup bloqué, par point de dégâts, Garde comprise. */
+    public float blockCostPerDamage() {
+        return BLOCK_COST_PER_DAMAGE * (1f - bonus("blockSavingPercent") / 100f);
+    }
+
     // ------------------------------------------------------------------ l'esquive
 
-    /** Tente une esquive. @return vrai si elle part (assez d'endurance, pas trop tôt après la précédente) */
+    /** Ce que coûte une esquive, Esquive comprise. */
+    public float dodgeCost() {
+        return DODGE_COST * (1f - bonus("dodgeSavingPercent") / 100f);
+    }
+
+    /** Le temps pendant lequel une esquive rend intouchable, Esquive comprise. */
+    public float dodgeSafeTime() {
+        return DODGE_SAFE + bonus("dodgeSafeMs") / 1000f;
+    }
+
+    /**
+     * Tente une esquive. Sans attendre la fin du délai, une seconde esquive part si l'on connaît le pas de côté
+     * (une seule, le bond précédent fini).
+     *
+     * @return vrai si elle part (assez d'endurance, pas trop tôt après la précédente)
+     */
     public boolean dodge() {
-        if (dodgeCooldown > 0f || dodgeTime > 0f || stamina < DODGE_COST) {
+        if (dodgeTime > 0f || stamina < dodgeCost()) {
             return false;
+        }
+        boolean chained = false;
+        if (dodgeCooldown > 0f) {
+            if (!secondDodge) {
+                return false;
+            }
+            chained = true;
         }
         blocking = false;
         charging = false;
         dodgeTime = DODGE_TIME;
-        dodgeSafe = DODGE_SAFE;
+        dodgeSafe = dodgeSafeTime();
         dodgeCooldown = DODGE_COOLDOWN;
-        spend(DODGE_COST);
+        secondDodge = !chained && knows(SIDESTEP);
+        spend(dodgeCost());
         return true;
     }
 
@@ -267,10 +386,13 @@ public final class PlayerFight {
         if (!blocking) {
             return Outcome.HIT;
         }
-        if (blockTime <= PARRY_WINDOW) {
+        if (blockTime <= parryWindow()) {
+            if (knows(RIPOSTE)) {
+                riposteLeft = RIPOSTE_TIME;
+            }
             return Outcome.PARRIED;
         }
-        float cost = damage * BLOCK_COST_PER_DAMAGE;
+        float cost = damage * blockCostPerDamage();
         if (stamina >= cost) {
             spend(cost);
             return Outcome.BLOCKED;
